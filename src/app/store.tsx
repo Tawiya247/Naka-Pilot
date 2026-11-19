@@ -3,6 +3,7 @@ import { clientBotReplies, initialState, pilotFallbackReplies } from "@/data/dem
 import type {
   AppState,
   ChatMessage,
+  Mission,
   MissionStatus,
   PilotProfile,
   Ride,
@@ -17,9 +18,9 @@ type Action =
   | { type: "addDocument"; payload: string }
   | { type: "setProfile"; payload: PilotProfile }
   | { type: "transaction"; payload: Transaction }
-  | { type: "offerMission"; payload: AppState["missionOffer"] }
-  | { type: "acceptMission" }
-  | { type: "declineMission" }
+  | { type: "addMissionOffer"; payload: Mission }
+  | { type: "acceptMissionOffer"; payload: string }
+  | { type: "declineMissionOffer"; payload: string }
   | { type: "advanceMission"; payload: MissionStatus }
   | { type: "sendChatMessage"; payload: string }
   | { type: "receiveChatMessage"; payload: ChatMessage }
@@ -47,7 +48,13 @@ function loadState(): AppState {
       rides: saved.rides ?? initialState.rides,
       transactions: saved.transactions ?? initialState.transactions,
       mission: saved.mission ?? null,
-      missionOffer: saved.missionOffer ?? null,
+      missionOffers: Array.isArray((saved as { missionOffers?: unknown }).missionOffers)
+        ? (((saved as { missionOffers?: (Mission | null)[] }).missionOffers ?? []).filter(
+            (offer): offer is Mission => offer != null,
+          ) as Mission[])
+        : (saved as { missionOffer?: Mission | null }).missionOffer
+          ? [(saved as { missionOffer: Mission }).missionOffer]
+          : [],
     };
   } catch {
     return initialState;
@@ -82,19 +89,22 @@ function reducer(state: AppState, action: Action): AppState {
           (action.payload.kind === "credit" ? action.payload.amount : -action.payload.amount),
         transactions: [action.payload, ...state.transactions],
       };
-    case "offerMission":
-      return { ...state, missionOffer: action.payload };
-    case "acceptMission": {
-      const offer = state.missionOffer;
+    case "addMissionOffer":
+      return { ...state, missionOffers: [...state.missionOffers, action.payload] };
+    case "acceptMissionOffer": {
+      const offer = state.missionOffers.find((item) => item.id === action.payload);
       if (!offer) return state;
       return {
         ...state,
-        missionOffer: null,
+        missionOffers: state.missionOffers.filter((item) => item.id !== action.payload),
         mission: { ...offer, status: "to_pickup", statusChangedAt: Date.now() },
       };
     }
-    case "declineMission":
-      return { ...state, missionOffer: null };
+    case "declineMissionOffer":
+      return {
+        ...state,
+        missionOffers: state.missionOffers.filter((item) => item.id !== action.payload),
+      };
     case "advanceMission": {
       if (!state.mission) return state;
       const status = action.payload;

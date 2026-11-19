@@ -88,7 +88,7 @@ export const initialState: AppState = {
     },
   ],
   mission: null,
-  missionOffer: null,
+  missionOffers: [],
   notifications: true,
   darkMode: false,
 };

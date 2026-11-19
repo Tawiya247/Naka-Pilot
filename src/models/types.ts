@@ -80,7 +80,7 @@ export type AppState = {
   transactions: Transaction[];
   rides: Ride[];
   mission: Mission | null;
-  missionOffer: Mission | null;
+  missionOffers: Mission[];
   notifications: boolean;
   darkMode: boolean;
 };

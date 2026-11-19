@@ -12,14 +12,14 @@ import {
   Power,
   Star,
   Wallet,
-  X,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useDemoApp } from "@/app/store";
 import { formatMoney, missionPool, missionStatusLabel, verificationCopy } from "@/data/demo";
-import type { Mission } from "@/models/types";
 import { DemoNotice } from "@/components/ui";
-import { ServiceVisual } from "@/features/mission-visual";
+
+const OFFER_INTERVAL = 180_000;
+const MAX_PENDING_OFFERS = 3;
 
 export function Home() {
   const navigate = useNavigate();
@@ -27,7 +27,7 @@ export function Home() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
   const [selectedBar, setSelectedBar] = useState<number | null>(null);
-  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [nextOfferAt, setNextOfferAt] = useState(0);
   const verified = state.verification === "verified";
   const completed = state.rides.filter((ride) => ride.status === "completed");
   const today = completed.filter((ride) => ride.date.startsWith("Aujourd’hui"));
@@ -36,6 +36,7 @@ export function Home() {
     state.mission && !["completed", "cancelled", "declined"].includes(state.mission.status)
       ? state.mission
       : null;
+  const pendingOffers = state.missionOffers.length;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setLoading(false), 360);
@@ -49,12 +50,19 @@ export function Home() {
   }, [state.mission, dispatch]);
 
   useEffect(() => {
-    if (!state.online || activeMission || state.missionOffer) return;
-    const delay = Math.max(4000, cooldownUntil - Date.now());
+    if (!state.online || activeMission || pendingOffers >= MAX_PENDING_OFFERS) return;
+    const delay = Math.max(4000, nextOfferAt - Date.now());
     const timer = window.setTimeout(() => {
-      const seed = missionPool[Math.floor(Math.random() * missionPool.length)];
+      const taken = new Set<string>([
+        ...state.missionOffers.map((offer) => offer.id),
+        ...(state.mission && !["completed", "cancelled", "declined"].includes(state.mission.status)
+          ? [state.mission.id]
+          : []),
+      ]);
+      const candidates = missionPool.filter((seed) => !taken.has(seed.id));
+      const seed = candidates[Math.floor(Math.random() * candidates.length)] ?? missionPool[0];
       dispatch({
-        type: "offerMission",
+        type: "addMissionOffer",
         payload: {
           ...seed,
           status: "incoming",
@@ -63,16 +71,10 @@ export function Home() {
           statusChangedAt: Date.now(),
         },
       });
+      setNextOfferAt(Date.now() + OFFER_INTERVAL);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [state.online, activeMission, state.missionOffer, cooldownUntil, dispatch]);
-
-  function declineOffer() {
-    dispatch({ type: "declineMission" });
-    setCooldownUntil(Date.now() + 20000);
-    setToast("Demande de course refusée");
-    window.setTimeout(() => setToast(""), 2200);
-  }
+  }, [state.online, activeMission, state.missionOffers, pendingOffers, nextOfferAt, dispatch]);
 
   function toggleOnline() {
     if (!verified) {
@@ -164,7 +166,9 @@ export function Home() {
               <p>
                 {verified
                   ? state.online
-                    ? "Prêt à recevoir des missions simulées"
+                    ? pendingOffers > 0
+                      ? `${pendingOffers} demande${pendingOffers > 1 ? "s" : ""} en attente — voir les courses`
+                      : "Prêt à recevoir des missions simulées"
                     : "Activez votre disponibilité"
                   : "Vérification requise pour passer en ligne"}
               </p>
@@ -180,6 +184,19 @@ export function Home() {
           <i />
         </button>
       </section>
+
+      {state.online && !activeMission && pendingOffers > 0 && (
+        <button className="offers-banner glass-card" onClick={() => navigate("/rides")}>
+          <Navigation size={18} />
+          <span>
+            <strong>
+              {pendingOffers} demande{pendingOffers > 1 ? "s" : ""} de course en attente
+            </strong>
+            <small>Consultez la liste dans Courses — aucune action requise immédiatement</small>
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      )}
 
       <section>
         <div className="section-heading">
@@ -275,11 +292,6 @@ export function Home() {
       </section>
 
       <DemoNotice />
-      {state.missionOffer &&
-        createPortal(
-          <MissionOfferSheet onDecline={declineOffer} />,
-          document.querySelector(".mobile-frame") as HTMLElement,
-        )}
       {toast &&
         createPortal(
           <div className="toast">
@@ -287,87 +299,6 @@ export function Home() {
           </div>,
           document.querySelector(".mobile-frame") as HTMLElement,
         )}
-    </div>
-  );
-}
-
-const OFFER_SECONDS = 15;
-
-function MissionOfferSheet({ onDecline }: { onDecline: () => void }) {
-  const navigate = useNavigate();
-  const { state, dispatch } = useDemoApp();
-  const mission = state.missionOffer as Mission;
-  const [secondsLeft, setSecondsLeft] = useState(OFFER_SECONDS);
-
-  useEffect(() => {
-    if (secondsLeft <= 0) {
-      onDecline();
-      return;
-    }
-    const timer = window.setTimeout(() => setSecondsLeft((value) => value - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [secondsLeft, onDecline]);
-
-  function accept() {
-    dispatch({ type: "acceptMission" });
-    navigate("/mission");
-  }
-
-  return (
-    <div className="modal-backdrop" onMouseDown={onDecline}>
-      <div
-        className="bottom-sheet glass-sheet offer-sheet"
-        role="dialog"
-        aria-label="Nouvelle demande de course"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="sheet-handle" />
-        <div className="offer-head">
-          <span className="offer-visual">
-            <ServiceVisual service={mission.service} size={54} />
-            <i className="offer-pulse" />
-          </span>
-          <div>
-            <span className="eyebrow">NOUVELLE COURSE · {mission.service.toUpperCase()}</span>
-            <h2>{mission.clientName}</h2>
-          </div>
-          <button className="icon-button" onClick={onDecline} aria-label="Refuser">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="offer-route">
-          <div>
-            <i className="dot pickup" />
-            <span>{mission.pickup.label}</span>
-          </div>
-          <div>
-            <i className="dot dropoff" />
-            <span>{mission.dropoff.label}</span>
-          </div>
-        </div>
-        <div className="offer-meta">
-          <span>
-            <b>{mission.service}</b>
-            {mission.distanceKm.toFixed(1)} km
-          </span>
-          <strong>{formatMoney(mission.amount).replace(" FCFA", " F")}</strong>
-        </div>
-        <div className="countdown">
-          <div
-            className="countdown-bar"
-            style={{ width: `${(secondsLeft / OFFER_SECONDS) * 100}%` }}
-          />
-          <small>Répondez dans {secondsLeft}s</small>
-        </div>
-        <div className="sheet-actions">
-          <button className="secondary-button" onClick={onDecline}>
-            Refuser
-          </button>
-          <button className="primary-button" onClick={accept} autoFocus>
-            Accepter
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Bike, ChevronRight, History, Navigation, Package, UtensilsCrossed } fro
 import { useDemoApp } from "@/app/store";
 import { DemoNotice, EmptyState, SkeletonList } from "@/components/ui";
 import { formatMoney, missionStatusLabel, serviceIcon } from "@/data/demo";
+import { ServiceVisual } from "@/features/mission-visual";
 
 const serviceIcons = {
   bike: Bike,
@@ -13,7 +14,7 @@ const serviceIcons = {
 
 export function Rides() {
   const navigate = useNavigate();
-  const { state } = useDemoApp();
+  const { state, dispatch } = useDemoApp();
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "completed" | "cancelled">("all");
   const activeMission =
@@ -43,9 +44,12 @@ export function Rides() {
             <span className="eyebrow">EN ATTENTE</span>
             <h2>Courses en attente</h2>
           </div>
-          {activeMission && <small>{missionStatusLabel[activeMission.status]}</small>}
+          {activeMission ? <small>{missionStatusLabel[activeMission.status]}</small> : null}
+          {!activeMission && state.missionOffers.length > 0 ? (
+            <small>{state.missionOffers.length} en attente</small>
+          ) : null}
         </div>
-        {activeMission ? (
+        {activeMission && (
           <button className="mission-live glass-card" onClick={() => navigate("/mission")}>
             <span className="mission-live-icon">
               <Navigation size={19} />
@@ -61,10 +65,60 @@ export function Rides() {
             </span>
             <ChevronRight size={18} />
           </button>
-        ) : (
+        )}
+        {state.missionOffers.map((offer) => (
+          <article className="offer-card glass-card" key={offer.id}>
+            <div className="offer-card-head">
+              <span className="offer-card-visual">
+                <ServiceVisual service={offer.service} size={40} />
+              </span>
+              <div>
+                <strong>{offer.clientName}</strong>
+                <small>
+                  {offer.service} · {offer.distanceKm.toFixed(1)} km
+                </small>
+              </div>
+              <b className="offer-card-amount">
+                {formatMoney(offer.amount).replace(" FCFA", " F")}
+              </b>
+            </div>
+            <div className="offer-card-route">
+              <div>
+                <i className="dot pickup" />
+                <span>{offer.pickup.label}</span>
+              </div>
+              <div>
+                <i className="dot dropoff" />
+                <span>{offer.dropoff.label}</span>
+              </div>
+            </div>
+            <div className="offer-card-actions">
+              <button
+                className="secondary-button"
+                onClick={() => dispatch({ type: "declineMissionOffer", payload: offer.id })}
+              >
+                Refuser
+              </button>
+              <button
+                className="primary-button"
+                onClick={() => {
+                  dispatch({ type: "acceptMissionOffer", payload: offer.id });
+                  navigate("/mission");
+                }}
+              >
+                Accepter
+              </button>
+            </div>
+          </article>
+        ))}
+        {!activeMission && state.missionOffers.length === 0 && (
           <div className="rides-pending-empty">
             <History size={20} />
-            <p>Aucune course en attente. Passez en ligne pour recevoir des offres.</p>
+            <p>
+              {state.online
+                ? "Aucune demande pour le moment — une nouvelle course arrivera dans quelques minutes."
+                : "Aucune course en attente. Passez en ligne pour recevoir des offres."}
+            </p>
           </div>
         )}
       </section>

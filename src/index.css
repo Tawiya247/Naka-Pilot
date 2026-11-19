@@ -2927,3 +2927,112 @@ html {
 body {
   overscroll-behavior: none;
 }
+
+/* Demandes de course en attente */
+.offers-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: none;
+  text-align: left;
+  color: var(--green-dark);
+}
+.offers-banner > svg:first-child {
+  flex-shrink: 0;
+}
+.offers-banner span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.offers-banner strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--forest-950);
+}
+.offers-banner small {
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+.offers-banner > svg:last-child {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.offer-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.offer-card-visual {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #e6f4ee, #cdeee0);
+  flex-shrink: 0;
+}
+.offer-card-head > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.offer-card-head strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--forest-950);
+}
+.offer-card-head small {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.offer-card-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green-dark);
+  white-space: nowrap;
+}
+.offer-card-route {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 46, 36, 0.04);
+}
+.offer-card-route > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.offer-card-route span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.offer-card-actions {
+  display: flex;
+  gap: 10px;
+}
+.offer-card-actions .secondary-button,
+.offer-card-actions .primary-button {
+  flex: 1;
+}
