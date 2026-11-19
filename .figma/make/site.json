@@ -1,0 +1,8 @@
+{
+  "title": "NAKA Pilot — Prototype",
+  "description": "Prototype mobile interactif de l’espace pilote NAKA : missions, gains et dossier de vérification.",
+  "language": "fr",
+  "robots": {
+    "index": false
+  }
+}

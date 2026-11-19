@@ -1,0 +1,136 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+import { Bike, ChevronRight, History, Navigation, Package, UtensilsCrossed } from "lucide-react";
+import { useDemoApp } from "@/app/store";
+import { DemoNotice, EmptyState, SkeletonList } from "@/components/ui";
+import { formatMoney, missionStatusLabel, serviceIcon } from "@/data/demo";
+
+const serviceIcons = {
+  bike: Bike,
+  package: Package,
+  food: UtensilsCrossed,
+} as const;
+
+export function Rides() {
+  const navigate = useNavigate();
+  const { state } = useDemoApp();
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"all" | "completed" | "cancelled">("all");
+  const activeMission =
+    state.mission && !["completed", "cancelled", "declined"].includes(state.mission.status)
+      ? state.mission
+      : null;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLoading(false), 320);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const rides =
+    filter === "all" ? state.rides : state.rides.filter((ride) => ride.status === filter);
+
+  return (
+    <div className="pilot-page page-enter">
+      <header className="simple-head">
+        <span className="eyebrow">VOTRE ACTIVITÉ</span>
+        <h1>Mes courses</h1>
+        <p>Retrouvez l’historique local de vos missions.</p>
+      </header>
+
+      <section>
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">EN ATTENTE</span>
+            <h2>Courses en attente</h2>
+          </div>
+          {activeMission && <small>{missionStatusLabel[activeMission.status]}</small>}
+        </div>
+        {activeMission ? (
+          <button className="mission-live glass-card" onClick={() => navigate("/mission")}>
+            <span className="mission-live-icon">
+              <Navigation size={19} />
+            </span>
+            <span>
+              <small>MISSION EN COURS</small>
+              <strong>
+                {activeMission.clientName} · {activeMission.service}
+              </strong>
+              <p>
+                {activeMission.pickup.label} → {activeMission.dropoff.label}
+              </p>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+        ) : (
+          <div className="rides-pending-empty">
+            <History size={20} />
+            <p>Aucune course en attente. Passez en ligne pour recevoir des offres.</p>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">HISTORIQUE</span>
+            <h2>Courses terminées</h2>
+          </div>
+        </div>
+        <div className="filter-tabs">
+          {[
+            ["all", "Toutes"],
+            ["completed", "Terminées"],
+            ["cancelled", "Annulées"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              className={filter === key ? "active" : ""}
+              onClick={() => setFilter(key as typeof filter)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {loading ? (
+          <SkeletonList />
+        ) : rides.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="Aucune course terminée"
+            text="Vos missions apparaîtront ici dès qu’elles seront ajoutées à la démonstration."
+          />
+        ) : (
+          <div className="ride-list">
+            {rides.map((ride) => {
+              const ServiceIcon = serviceIcons[serviceIcon(ride.service)];
+              return (
+                <article className={`ride-card ${ride.status}`} key={ride.id}>
+                  <span className={`ride-icon ${ride.status}`}>
+                    <ServiceIcon size={20} />
+                  </span>
+                  <div>
+                    <div className="ride-title">
+                      <strong>{ride.service}</strong>
+                      <b>
+                        {ride.status === "completed"
+                          ? formatMoney(ride.amount).replace(" FCFA", " F")
+                          : "—"}
+                      </b>
+                    </div>
+                    <p>
+                      {ride.id} · {ride.date}
+                    </p>
+                    <span className={`status-pill ${ride.status}`}>
+                      {ride.status === "completed" ? "Terminée" : "Annulée"}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <DemoNotice>Historique fictif enregistré uniquement sur cet appareil.</DemoNotice>
+    </div>
+  );
+}

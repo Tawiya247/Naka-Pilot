@@ -1,0 +1,13 @@
+node_modules
+dist
+.env
+.env.*
+*.local
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Fichiers sources / références locales (PDF, captures, OCR)
+/plans/
+/Naka pilot.pdf
+/Naka Client.jpg
