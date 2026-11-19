@@ -83,7 +83,7 @@
 }
 
 .mobile-frame {
-  width: min(100%, 430px);
+  width: 100%;
   height: 100dvh;
   min-height: 640px;
   position: relative;
@@ -2259,6 +2259,7 @@ a:focus-visible {
 
 @media (min-width: 550px) {
   .mobile-frame {
+    width: min(100%, 430px);
     height: min(920px, calc(100dvh - 30px));
     min-height: 640px;
     border-radius: 30px;
