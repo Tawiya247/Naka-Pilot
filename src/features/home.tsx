@@ -17,6 +17,7 @@ import {
 import { useNavigate } from "react-router";
 import { useDemoApp } from "@/app/store";
 import {
+  courierImage,
   dayKeyForDate,
   enterpriseMissionPool,
   formatMoney,
@@ -278,9 +279,7 @@ export function Home() {
 
       {!state.partnerEnrolled && (
         <button className="program-promo" onClick={() => navigate("/program")}>
-          <span className="program-promo-icon">
-            <Building2 size={22} />
-          </span>
+          <img className="program-promo-media" src={courierImage} alt="" />
           <span className="program-promo-copy">
             <strong>Programme Entreprise</strong>
             <small>
@@ -319,7 +318,6 @@ export function Home() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">AUJOURD’HUI</span>
             <h2>Performance du jour</h2>
           </div>
           <ArrowUpRight size={18} />
@@ -376,7 +374,6 @@ export function Home() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">APERÇU</span>
             <h2>Mon impact global</h2>
           </div>
           <small>Indicateurs démo</small>

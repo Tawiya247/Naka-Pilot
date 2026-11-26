@@ -34,7 +34,6 @@ export function Help() {
         <div className="help-hero">
           <CircleHelp size={27} />
           <div>
-            <span className="eyebrow">ASSISTANCE</span>
             <h1>Comment pouvons-nous vous aider ?</h1>
           </div>
         </div>

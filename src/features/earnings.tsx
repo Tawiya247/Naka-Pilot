@@ -80,7 +80,6 @@ export function Earnings() {
   return (
     <div className="pilot-page earnings-page page-enter">
       <header className="simple-head">
-        <span className="eyebrow">VOTRE ACTIVITÉ</span>
         <h1>Mes gains</h1>
         <p>Suivez vos revenus de démonstration en un coup d’œil.</p>
       </header>
@@ -127,7 +126,6 @@ export function Earnings() {
 
       <div className="section-heading">
         <div>
-          <span className="eyebrow">PORTEFEUILLE</span>
           <h2>Activités récentes</h2>
         </div>
       </div>
@@ -162,7 +160,6 @@ export function Earnings() {
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="sheet-handle" />
-            <span className="eyebrow">SIMULATION LOCALE</span>
             <h2>Demander un retrait</h2>
             <p>Solde disponible : {formatMoney(state.walletBalance)}</p>
             <label className="amount-field">
@@ -204,7 +201,6 @@ export function Earnings() {
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="sheet-handle" />
-            <span className="eyebrow">SIMULATION LOCALE</span>
             <h2>Recharger mon compte</h2>
             <p>
               Entrez le montant que vous souhaitez recharger sur votre compte {state.profile.name}.

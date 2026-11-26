@@ -8,6 +8,28 @@ import type {
   PartnerProgram,
   VerificationState,
 } from "@/models/types";
+import partnerFood from "@/assets/partners/food.jpg";
+import partnerHealth from "@/assets/partners/health.jpg";
+import partnerRetail from "@/assets/partners/retail.jpg";
+import partnerEcommerce from "@/assets/partners/ecommerce.jpg";
+import partnerServices from "@/assets/partners/services.jpg";
+import partnerLogistics from "@/assets/partners/logistics.jpg";
+import partnerCourier from "@/assets/partners/courier.jpg";
+
+const SECTOR_IMAGES: Record<string, string> = {
+  Restauration: partnerFood,
+  Santé: partnerHealth,
+  Commerce: partnerRetail,
+  "E-commerce": partnerEcommerce,
+  Services: partnerServices,
+  Logistique: partnerLogistics,
+};
+
+export function partnerImage(sector: string) {
+  return SECTOR_IMAGES[sector] ?? partnerLogistics;
+}
+
+export const courierImage = partnerCourier;
 
 const partnerProgramsSeed: PartnerProgram[] = [
   {

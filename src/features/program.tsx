@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
-import { CalendarClock, CalendarDays, Check, ChevronRight, Store } from "lucide-react";
+import { CalendarClock, CalendarDays, Check, ChevronRight } from "lucide-react";
 import { useDemoApp } from "@/app/store";
+import { partnerImage } from "@/data/demo";
 import { DemoNotice, PageHeader } from "@/components/ui";
 
 export function Program() {
@@ -47,7 +48,6 @@ export function Program() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">PARTENAIRES</span>
             <h2>Entreprises disponibles</h2>
           </div>
           {enrolled && <small>{selectedPartners.length} choisie(s)</small>}
@@ -71,9 +71,7 @@ export function Program() {
               >
                 <div className="program-card-body">
                   <div className="program-card-head">
-                    <span className="program-card-icon">
-                      <Store size={18} />
-                    </span>
+                    <img className="program-card-thumb" src={partnerImage(partner.sector)} alt="" />
                     <div>
                       <strong>{partner.name}</strong>
                       <small>

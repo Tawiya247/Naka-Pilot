@@ -11,7 +11,6 @@ import {
   MapPin,
   MessageCircle,
   ShieldAlert,
-  Store,
 } from "lucide-react";
 import { useDemoApp } from "@/app/store";
 import {
@@ -19,6 +18,7 @@ import {
   formatMoney,
   isEnterpriseMission,
   missionStatusLabel,
+  partnerImage,
 } from "@/data/demo";
 import { DemoNotice, PageHeader } from "@/components/ui";
 
@@ -104,9 +104,7 @@ export function ProgramDetail() {
       <PageHeader title={partner.name} subtitle={`${partner.sector} · ${partner.zone}`} />
 
       <section className="partner-hero glass-card">
-        <span className="partner-hero-icon">
-          <Store size={24} />
-        </span>
+        <img className="partner-hero-media" src={partnerImage(partner.sector)} alt="" />
         <div className="partner-hero-body">
           <div className="partner-hero-head">
             <strong>{partner.name}</strong>
@@ -131,7 +129,6 @@ export function ProgramDetail() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">CONTRAT</span>
             <h2>Ce que l'entreprise demande</h2>
           </div>
         </div>
@@ -153,7 +150,6 @@ export function ProgramDetail() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">PLANNING</span>
             <h2>Programme de livraison</h2>
           </div>
           <small>Défini par l'entreprise</small>
@@ -177,7 +173,6 @@ export function ProgramDetail() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">SUIVI</span>
             <h2>Livraisons avec {partner.name}</h2>
           </div>
         </div>

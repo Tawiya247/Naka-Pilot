@@ -11,3 +11,10 @@ Thumbs.db
 /plans/
 /Naka pilot.pdf
 /Naka Client.jpg
+
+# Skills agents, captures et images locales
+/.agents/
+/.agent-shots/
+/skills-lock.json
+/mission.png
+/src/assets/partners/

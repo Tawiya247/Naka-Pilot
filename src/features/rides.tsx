@@ -52,7 +52,6 @@ export function Rides() {
   return (
     <div className="pilot-page page-enter">
       <header className="simple-head">
-        <span className="eyebrow">VOTRE ACTIVITÉ</span>
         <h1>Mes courses</h1>
         <p>Retrouvez l’historique local de vos missions.</p>
       </header>
@@ -60,7 +59,6 @@ export function Rides() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">EN ATTENTE</span>
             <h2>Courses en attente</h2>
           </div>
           {activeMission ? <small>{missionStatusLabel[activeMission.status]}</small> : null}
@@ -148,7 +146,6 @@ export function Rides() {
         <section>
           <div className="section-heading">
             <div>
-              <span className="eyebrow">PROGRAMME ENTREPRISE</span>
               <h2>Livraisons planifiées</h2>
             </div>
             <small>{state.enterpriseMissions.length} en attente</small>
@@ -245,7 +242,6 @@ export function Rides() {
       <section>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">HISTORIQUE</span>
             <h2>Courses terminées</h2>
           </div>
         </div>
