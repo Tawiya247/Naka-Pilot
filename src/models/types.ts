@@ -70,6 +70,33 @@ export type Mission = {
   statusChangedAt?: number;
 };
 
+export type PartnerProgram = {
+  id: string;
+  name: string;
+  sector: string;
+  depot: GeoPoint;
+  zone: string;
+  subscribedUntil?: string;
+  deliveryWindows: string[];
+};
+
+export type TrackingEvent = {
+  label: string;
+  at: number;
+};
+
+export type EnterpriseMission = Mission & {
+  kind: "enterprise";
+  partnerId: string;
+  scheduledAt: number;
+  deliverBefore: number;
+  recipientName: string;
+  trackingRef: string;
+  packageLabel: string;
+  pickupCode: string;
+  trackingEvents: TrackingEvent[];
+};
+
 export type AppState = {
   onboardingDone: boolean;
   profile: PilotProfile;
@@ -79,8 +106,14 @@ export type AppState = {
   walletBalance: number;
   transactions: Transaction[];
   rides: Ride[];
-  mission: Mission | null;
+  mission: Mission | EnterpriseMission | null;
   missionOffers: Mission[];
+  partnerPrograms: PartnerProgram[];
+  enterpriseMissions: EnterpriseMission[];
+  enrolledPartners: string[];
+  partnerSlots: string[];
+  partnerDays: string[];
+  partnerEnrolled: boolean;
   notifications: boolean;
   darkMode: boolean;
 };

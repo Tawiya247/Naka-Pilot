@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import {
   BadgeCheck,
+  Building2,
   Camera,
   ChevronDown,
   CircleHelp,
@@ -111,6 +112,16 @@ export function Profile() {
 
         <span className="eyebrow">SYSTÈME</span>
         <div className="menu-card">
+          <MenuRow
+            icon={Building2}
+            label="Programme Entreprise"
+            detail={
+              state.partnerEnrolled
+                ? `Inscrit · ${state.enrolledPartners.length} entreprise(s)`
+                : "Livraisons planifiées avec des entreprises"
+            }
+            onClick={() => navigate("/program")}
+          />
           <MenuRow icon={Settings} label="Paramètres" onClick={() => navigate("/settings")} />
           <MenuRow icon={CircleHelp} label="Centre d’aide" onClick={() => navigate("/help")} />
           <MenuRow icon={Info} label="À propos de NAKA" onClick={() => navigate("/about")} />

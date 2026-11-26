@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MessageCircle, Phone, Send } from "lucide-react";
 import { useDemoApp } from "@/app/store";
-import { clientBotReplies, pilotFallbackReplies, quickReplies } from "@/data/demo";
+import {
+  clientBotReplies,
+  enterpriseBotReplies,
+  isEnterpriseMission,
+  pilotFallbackReplies,
+  quickReplies,
+} from "@/data/demo";
 import type { ChatMessage, Mission } from "@/models/types";
 import { serviceKind } from "@/features/mission-visual";
 
@@ -36,7 +42,9 @@ export function MissionChat({ mission }: { mission: Mission }) {
   }, [callState]);
 
   function botReply() {
-    const pool = clientBotReplies[mission.status];
+    const pool = isEnterpriseMission(mission)
+      ? enterpriseBotReplies[mission.status]
+      : clientBotReplies[mission.status];
     const text =
       pool[Math.floor(Math.random() * pool.length)] ??
       pilotFallbackReplies[Math.floor(Math.random() * pilotFallbackReplies.length)];
@@ -113,8 +121,12 @@ export function MissionChat({ mission }: { mission: Mission }) {
           <MessageCircle size={18} />
         </span>
         <div>
-          <strong>Messages</strong>
-          <small>Conversation simulée avec {mission.clientName}</small>
+          <strong>{isEnterpriseMission(mission) ? "Traçabilité" : "Messages"}</strong>
+          <small>
+            {isEnterpriseMission(mission)
+              ? `Conversation enregistrée — ${mission.recipientName}`
+              : `Conversation simulée avec ${mission.clientName}`}
+          </small>
         </div>
         <button
           className="icon-button chat-call"
@@ -126,7 +138,11 @@ export function MissionChat({ mission }: { mission: Mission }) {
       </div>
       <div className="chat-list" ref={listRef}>
         {mission.messages.length === 0 && (
-          <p className="chat-empty">Aucun message pour l’instant. Dites bonjour au client !</p>
+          <p className="chat-empty">
+            {isEnterpriseMission(mission)
+              ? "Le chat de traçabilité est obligatoire pour cette livraison entreprise."
+              : "Aucun message pour l’instant. Dites bonjour au client !"}
+          </p>
         )}
         {mission.messages.map((message) => (
           <div key={message.id} className={`chat-bubble ${message.from}`}>

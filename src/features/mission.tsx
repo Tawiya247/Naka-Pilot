@@ -3,13 +3,37 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import mapReference from "@/assets/references/map-reference.jpg";
 import { Navigate, useNavigate } from "react-router";
-import { Check, MapPin, PackageCheck, Route, UserRound, X } from "lucide-react";
+import {
+  Check,
+  Clock3,
+  MapPin,
+  Navigation,
+  Package,
+  PackageCheck,
+  Route,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useDemoApp } from "@/app/store";
-import { formatMoney, missionStatusLabel } from "@/data/demo";
-import type { Mission } from "@/models/types";
+import { formatMoney, isEnterpriseMission, missionStatusLabel } from "@/data/demo";
+import type { GeoPoint, Mission } from "@/models/types";
 import { MissionChat } from "@/features/mission-chat";
+import { DeliveryAnimation } from "@/features/delivery-animation";
 import { ServiceVisual } from "@/features/mission-visual";
 import { PageHeader } from "@/components/ui";
+
+const TRACK_STEPS = ["Assignée", "Vers le dépôt", "Colis récupéré", "En route", "Livrée"];
+
+const STEP_INDEX: Record<string, number> = {
+  to_pickup: 1,
+  arrived: 2,
+  delivering: 3,
+  completed: 4,
+};
+
+function mapsUrl(point: GeoPoint) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`;
+}
 
 type Leg = { from: [number, number]; to: [number, number]; seconds: number };
 
@@ -138,26 +162,58 @@ export function Mission() {
   const navigate = useNavigate();
   const { state, dispatch } = useDemoApp();
   const mission = state.mission;
+  const [resiliateOpen, setResiliateOpen] = useState(false);
 
   if (!mission) return <Navigate to="/home" replace />;
 
   const finished = mission.status === "completed";
   const active = !["completed", "cancelled", "declined"].includes(mission.status);
   const statusLabel = missionStatusLabel[mission.status];
+  const enterprise = isEnterpriseMission(mission);
+  const deadline = enterprise
+    ? new Date(mission.deliverBefore).toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+  const late = enterprise ? Date.now() > mission.deliverBefore : false;
+  const etaMinutes =
+    enterprise && mission.status === "delivering"
+      ? Math.max(1, Math.round(mission.distanceKm * 4))
+      : null;
 
   return (
     <div className="pilot-page mission-page page-enter">
-      <PageHeader title={mission.clientName} subtitle={`${mission.service} · ${mission.id}`} />
+      <PageHeader
+        title={mission.clientName}
+        subtitle={
+          enterprise
+            ? `Livraison entreprise · ${mission.trackingRef}${deadline ? ` · avant ${deadline}` : ""}`
+            : `${mission.service} · ${mission.id}`
+        }
+      />
 
       {finished ? (
         <div className="mission-done glass-card">
-          <span className="mission-done-icon">
-            <PackageCheck size={30} />
-          </span>
-          <h2>Mission terminée</h2>
+          <DeliveryAnimation />
+          <h2>{enterprise ? "Livraison confirmée" : "Mission terminée"}</h2>
           <p>
             {mission.clientName} · {mission.dropoff.label}
+            {enterprise ? ` · destinataire ${mission.recipientName}` : ""}
           </p>
+          {enterprise && mission.trackingEvents.length > 0 && (
+            <div className="mission-done-track">
+              {mission.trackingEvents.slice(-3).map((event, index) => (
+                <span key={`${event.at}-${index}`}>
+                  {event.label} ·{" "}
+                  {new Date(event.at).toLocaleTimeString("fr-FR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+              ))}
+            </div>
+          )}
           <strong className="mission-done-amount">
             {formatMoney(mission.amount).replace(" FCFA", " F")} gagnés
           </strong>
@@ -191,15 +247,19 @@ export function Mission() {
               <div>
                 <i className="dot pickup" />
                 <div>
-                  <small>PRISE EN CHARGE</small>
+                  <small>{enterprise ? "POINT DE DÉPÔT" : "PRISE EN CHARGE"}</small>
                   <strong>{mission.pickup.label}</strong>
                 </div>
               </div>
               <div>
                 <i className="dot dropoff" />
                 <div>
-                  <small>DESTINATION</small>
-                  <strong>{mission.dropoff.label}</strong>
+                  <small>{enterprise ? "DESTINATAIRE" : "DESTINATION"}</small>
+                  <strong>
+                    {enterprise
+                      ? `${mission.recipientName} — ${mission.dropoff.label}`
+                      : mission.dropoff.label}
+                  </strong>
                 </div>
               </div>
             </div>
@@ -208,17 +268,109 @@ export function Mission() {
                 <Route size={15} /> {mission.distanceKm.toFixed(1)} km
               </span>
               <span>
-                <UserRound size={15} /> {mission.clientPhone}
+                <UserRound size={15} /> {enterprise ? mission.recipientName : mission.clientPhone}
               </span>
+              {enterprise && (
+                <span className={`enterprise-deadline ${late ? "late" : ""}`}>
+                  <Clock3 size={15} />{" "}
+                  {late ? "EN RETARD — deadline dépassée" : `À livrer avant ${deadline}`}
+                </span>
+              )}
+              {etaMinutes !== null && (
+                <span className="enterprise-eta">
+                  <Navigation size={14} /> ETA ~{etaMinutes} min
+                </span>
+              )}
             </div>
-            {mission.status === "arrived" && mission.deliveryCode && (
-              <div className="pin-code">
-                <small>CODE DE LIVRAISON</small>
-                <strong>{mission.deliveryCode}</strong>
-                <p>Communiquez ce code au client pour valider la remise.</p>
+            {enterprise && (
+              <div className="mission-package">
+                <Package size={14} /> {mission.packageLabel}
               </div>
             )}
+            {enterprise &&
+              (mission.status === "to_pickup" || mission.status === "arrived") &&
+              mission.pickupCode && (
+                <div className="pin-code">
+                  <small>CODE DÉPÔT</small>
+                  <strong>{mission.pickupCode}</strong>
+                  <p>Présentez ce code à l'entreprise pour récupérer le colis.</p>
+                </div>
+              )}
+            {((enterprise && mission.status === "delivering") ||
+              (!enterprise && mission.status === "arrived")) &&
+              mission.deliveryCode && (
+                <div className="pin-code">
+                  <small>CODE DE LIVRAISON</small>
+                  <strong>{mission.deliveryCode}</strong>
+                  <p>Communiquez ce code au client pour valider la remise.</p>
+                </div>
+              )}
           </section>
+
+          {enterprise && active && (
+            <div className="mission-links">
+              {(mission.status === "to_pickup" || mission.status === "arrived") && (
+                <a
+                  className="mission-link"
+                  href={mapsUrl(mission.pickup)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Navigation size={15} /> Itinéraire → dépôt
+                </a>
+              )}
+              {mission.status === "delivering" && (
+                <a
+                  className="mission-link"
+                  href={mapsUrl(mission.dropoff)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Navigation size={15} /> Itinéraire → destinataire
+                </a>
+              )}
+            </div>
+          )}
+
+          {enterprise && (
+            <section className="tracking-card glass-card">
+              <div className="tracking-head">
+                <span className="eyebrow">TRAÇABILITÉ</span>
+                <strong>{mission.trackingRef}</strong>
+              </div>
+              <div className="tracking-steps">
+                {TRACK_STEPS.map((label, index) => {
+                  const current = index === STEP_INDEX[mission.status];
+                  const done = index < (STEP_INDEX[mission.status] ?? 0);
+                  return (
+                    <div
+                      key={label}
+                      className={`track-step ${done ? "done" : ""} ${current ? "current" : ""}`}
+                    >
+                      <i>{done ? <Check size={10} /> : index + 1}</i>
+                      <span>{label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <ul className="tracking-list">
+                {mission.trackingEvents.map((event, index) => (
+                  <li key={`${event.at}-${index}`}>
+                    <i className="dot" />
+                    <div>
+                      <strong>{event.label}</strong>
+                      <small>
+                        {new Date(event.at).toLocaleTimeString("fr-FR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {active && (
             <div className="mission-actions">
@@ -235,7 +387,8 @@ export function Mission() {
                   className="primary-button"
                   onClick={() => dispatch({ type: "advanceMission", payload: "delivering" })}
                 >
-                  <PackageCheck size={17} /> Course récupérée
+                  <PackageCheck size={17} />{" "}
+                  {enterprise ? "Colis récupéré au dépôt" : "Course récupérée"}
                 </button>
               )}
               {mission.status === "delivering" && (
@@ -243,18 +396,57 @@ export function Mission() {
                   className="primary-button"
                   onClick={() => dispatch({ type: "completeMission" })}
                 >
-                  <Check size={17} /> Livré — terminer la course
+                  <Check size={17} />{" "}
+                  {enterprise ? "Livré — terminer la livraison" : "Livré — terminer la course"}
                 </button>
               )}
               <button
                 className="secondary-button mission-cancel"
                 onClick={() => {
+                  if (enterprise) {
+                    setResiliateOpen(true);
+                    return;
+                  }
                   dispatch({ type: "cancelMission" });
                   navigate("/home");
                 }}
               >
-                <X size={16} /> Annuler la mission
+                <X size={16} /> {enterprise ? "Résilier la livraison" : "Annuler la mission"}
               </button>
+            </div>
+          )}
+
+          {resiliateOpen && isEnterpriseMission(mission) && (
+            <div className="modal-backdrop" onMouseDown={() => setResiliateOpen(false)}>
+              <div className="confirm-dialog" onMouseDown={(event) => event.stopPropagation()}>
+                <span>
+                  <X size={22} />
+                </span>
+                <h2>Résilier la livraison ?</h2>
+                <p>
+                  La résiliation de {mission.trackingRef} sera signalée à {mission.clientName}. Les
+                  livraisons annulées de façon répétée affectent votre note pilote.
+                </p>
+                <div>
+                  <button className="secondary-button" onClick={() => setResiliateOpen(false)}>
+                    Annuler
+                  </button>
+                  <button
+                    className="danger-button"
+                    onClick={() => {
+                      setResiliateOpen(false);
+                      sessionStorage.setItem(
+                        "naka-ent-notice",
+                        `Livraison ${mission.trackingRef} résiliée — retard signalé à ${mission.clientName}`,
+                      );
+                      dispatch({ type: "cancelMission" });
+                      navigate("/home");
+                    }}
+                  >
+                    Résilier
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

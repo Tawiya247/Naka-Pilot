@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
-import { Bike, ChevronRight, History, Navigation, Package, UtensilsCrossed } from "lucide-react";
+import {
+  Bike,
+  Building2,
+  Check,
+  ChevronRight,
+  Clock3,
+  History,
+  Navigation,
+  Package,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useDemoApp } from "@/app/store";
 import { DemoNotice, EmptyState, SkeletonList } from "@/components/ui";
-import { formatMoney, missionStatusLabel, serviceIcon } from "@/data/demo";
+import { formatMoney, isEnterpriseMission, missionStatusLabel, serviceIcon } from "@/data/demo";
 import { ServiceVisual } from "@/features/mission-visual";
 
 const serviceIcons = {
@@ -12,11 +23,19 @@ const serviceIcons = {
   food: UtensilsCrossed,
 } as const;
 
+function formatTime(timestamp: number) {
+  return new Date(timestamp).toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function Rides() {
   const navigate = useNavigate();
   const { state, dispatch } = useDemoApp();
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "completed" | "cancelled">("all");
+  const [toast, setToast] = useState("");
   const activeMission =
     state.mission && !["completed", "cancelled", "declined"].includes(state.mission.status)
       ? state.mission
@@ -57,7 +76,9 @@ export function Rides() {
             <span>
               <small>MISSION EN COURS</small>
               <strong>
-                {activeMission.clientName} · {activeMission.service}
+                {isEnterpriseMission(activeMission)
+                  ? `${activeMission.trackingRef} · ${activeMission.recipientName}`
+                  : `${activeMission.clientName} · ${activeMission.service}`}
               </strong>
               <p>
                 {activeMission.pickup.label} → {activeMission.dropoff.label}
@@ -123,6 +144,104 @@ export function Rides() {
         )}
       </section>
 
+      {state.partnerEnrolled && state.enterpriseMissions.length > 0 && (
+        <section>
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">PROGRAMME ENTREPRISE</span>
+              <h2>Livraisons planifiées</h2>
+            </div>
+            <small>{state.enterpriseMissions.length} en attente</small>
+          </div>
+          {state.enterpriseMissions.map((mission) => {
+            const partner = state.partnerPrograms.find((item) => item.id === mission.partnerId);
+            const busy = Boolean(activeMission);
+            const msLeft = mission.deliverBefore - Date.now();
+            const deadlineLabel =
+              msLeft <= 0 ? "En retard" : msLeft < 10 * 60_000 ? "Deadline proche" : null;
+            return (
+              <article className="offer-card glass-card enterprise" key={mission.id}>
+                <div className="offer-card-head">
+                  <span className="offer-card-visual enterprise">
+                    <Building2 size={22} />
+                  </span>
+                  <div>
+                    <strong>{partner?.name ?? mission.clientName}</strong>
+                    <small>
+                      {mission.trackingRef} · vers {mission.recipientName}
+                    </small>
+                    <small className="enterprise-package">{mission.packageLabel}</small>
+                  </div>
+                  <b className="offer-card-amount">
+                    {formatMoney(mission.amount).replace(" FCFA", " F")}
+                  </b>
+                </div>
+                <div className="offer-card-route">
+                  <div>
+                    <i className="dot pickup" />
+                    <span>{mission.pickup.label}</span>
+                  </div>
+                  <div>
+                    <i className="dot dropoff" />
+                    <span>{mission.dropoff.label}</span>
+                  </div>
+                </div>
+                <div className="enterprise-meta">
+                  <span>
+                    <Clock3 size={14} /> Départ {formatTime(mission.scheduledAt)}
+                  </span>
+                  <span
+                    className={
+                      msLeft <= 0
+                        ? "enterprise-late"
+                        : msLeft < 10 * 60_000
+                          ? "enterprise-soon"
+                          : ""
+                    }
+                  >
+                    {msLeft <= 0
+                      ? "Deadline dépassée"
+                      : `À livrer avant ${formatTime(mission.deliverBefore)}`}
+                  </span>
+                  {deadlineLabel && <span className="enterprise-badge">{deadlineLabel}</span>}
+                  <a
+                    className="enterprise-maps"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${mission.pickup.lat},${mission.pickup.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Navigation size={13} /> Itinéraire dépôt
+                  </a>
+                </div>
+                <div className="offer-card-actions">
+                  <button
+                    className="secondary-button"
+                    onClick={() => {
+                      dispatch({ type: "declineEnterpriseMission", payload: mission.id });
+                      setToast(`Retard signalé à ${partner?.name ?? mission.clientName}`);
+                      window.setTimeout(() => setToast(""), 2600);
+                    }}
+                  >
+                    Refuser
+                  </button>
+                  <button
+                    className="primary-button"
+                    disabled={busy}
+                    title={busy ? "Terminez d’abord la mission en cours" : undefined}
+                    onClick={() => {
+                      dispatch({ type: "acceptEnterpriseMission", payload: mission.id });
+                      navigate("/mission");
+                    }}
+                  >
+                    Prendre en charge
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
       <section>
         <div className="section-heading">
           <div>
@@ -185,6 +304,13 @@ export function Rides() {
         )}
       </section>
       <DemoNotice>Historique fictif enregistré uniquement sur cet appareil.</DemoNotice>
+      {toast &&
+        createPortal(
+          <div className="toast">
+            <Check size={17} /> {toast}
+          </div>,
+          document.querySelector(".mobile-frame") as HTMLElement,
+        )}
     </div>
   );
 }

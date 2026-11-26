@@ -1,7 +1,8 @@
-export type ServiceKind = "transport" | "package" | "food" | "course" | "route";
+export type ServiceKind = "transport" | "package" | "food" | "course" | "route" | "enterprise";
 
 export function serviceKind(service: string): ServiceKind {
   const value = service.toLowerCase();
+  if (value.includes("entreprise")) return "enterprise";
   if (value.includes("repas") || value.includes("nourriture") || value.includes("food"))
     return "food";
   if (value.includes("colis") || value.includes("document") || value.includes("express"))
@@ -117,12 +118,36 @@ function RouteArt() {
   );
 }
 
+function EnterpriseArt() {
+  return (
+    <g>
+      <rect x="16" y="14" width="20" height="42" rx="3" fill={GREEN} />
+      <rect x="28" y="26" width="22" height="30" rx="3" fill={GREEN_DARK} />
+      <rect x="20" y="20" width="5" height="5" rx="1" fill={MINT} />
+      <rect x="27" y="20" width="5" height="5" rx="1" fill={MINT} />
+      <rect x="34" y="32" width="5" height="5" rx="1" fill={WHITE} opacity="0.8" />
+      <rect x="41" y="32" width="5" height="5" rx="1" fill={WHITE} opacity="0.8" />
+      <rect x="20" y="32" width="5" height="5" rx="1" fill={WHITE} opacity="0.8" />
+      <rect x="34" y="44" width="5" height="5" rx="1" fill={MINT} />
+      <rect x="41" y="44" width="5" height="5" rx="1" fill={MINT} />
+      <path
+        d="M50 50c3 2 5 2 7-1"
+        stroke={GOLD}
+        strokeWidth="3"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </g>
+  );
+}
+
 const arts: Record<ServiceKind, () => React.ReactElement> = {
   transport: TransportArt,
   package: PackageArt,
   food: FoodArt,
   course: CourseArt,
   route: RouteArt,
+  enterprise: EnterpriseArt,
 };
 
 export function ServiceVisual({ service, size = 64 }: { service: string; size?: number }) {

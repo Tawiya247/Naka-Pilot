@@ -1,11 +1,85 @@
 import type {
   AppState,
   DocumentStatus,
+  EnterpriseMission,
   GeoPoint,
   Mission,
   MissionStatus,
+  PartnerProgram,
   VerificationState,
 } from "@/models/types";
+
+const partnerProgramsSeed: PartnerProgram[] = [
+  {
+    id: "PRT-01",
+    name: "Chez Maman Restaurant",
+    sector: "Restauration",
+    zone: "Cocotiers, Lomé",
+    depot: { label: "Dépôt restaurant — Cocotiers, Lomé", lat: 6.1495, lng: 1.2118 },
+    subscribedUntil: "31 déc. 2026",
+    deliveryWindows: ["Dépôts 11h–14h", "Dinners 19h–22h"],
+  },
+  {
+    id: "PRT-02",
+    name: "Pharmacie du Centre",
+    sector: "Santé",
+    zone: "Lomé Centre",
+    depot: { label: "Dépôt pharmacie — Lomé Centre", lat: 6.133, lng: 1.21 },
+    subscribedUntil: "30 avr. 2027",
+    deliveryWindows: ["Permanence 8h–20h", "Commandes urgentes toutes heures"],
+  },
+  {
+    id: "PRT-03",
+    name: "Boutique Ada",
+    sector: "Commerce",
+    zone: "Bè, Lomé",
+    depot: { label: "Dépôt boutique — Bè, Lomé", lat: 6.1788, lng: 1.2152 },
+    subscribedUntil: "15 mars 2027",
+    deliveryWindows: ["Retraits 10h–18h"],
+  },
+  {
+    id: "PRT-04",
+    name: "NovaMarket Express",
+    sector: "E-commerce",
+    zone: "Adidogome, Lomé",
+    depot: { label: "Dépôt logistique — Adidogome, Lomé", lat: 6.1935, lng: 1.1955 },
+    subscribedUntil: "28 fév. 2027",
+    deliveryWindows: ["Expéditions 9h–12h", "Livraisons J+0 / J+1"],
+  },
+  {
+    id: "PRT-05",
+    name: "Pressing Lumière",
+    sector: "Services",
+    zone: "Bè, Lomé",
+    depot: { label: "Dépôt pressing — Bè, Lomé", lat: 6.1765, lng: 1.2189 },
+    subscribedUntil: "10 juin 2027",
+    deliveryWindows: ["Dépôts 8h–18h lun–sam"],
+  },
+  {
+    id: "PRT-06",
+    name: "TransLog Togo",
+    sector: "Logistique",
+    zone: "Lomé Centre",
+    depot: { label: "Dépôt transport — Lomé Centre", lat: 6.1355, lng: 1.2168 },
+    subscribedUntil: "5 janv. 2027",
+    deliveryWindows: ["Collectes 6h–10h", "Livraisons pro 8h–18h"],
+  },
+];
+
+export const partnerSlotsOptions = ["Matin", "Après-midi", "Soir"] as const;
+
+export const partnerDaysOptions = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"] as const;
+
+export const partnerDayPresets: { label: string; days: string[] }[] = [
+  { label: "Semaine", days: ["Lun", "Mar", "Mer", "Jeu", "Ven"] },
+  { label: "Week-end", days: ["Sam", "Dim"] },
+];
+
+const DAY_KEYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+
+export function dayKeyForDate(date: Date): string {
+  return DAY_KEYS[date.getDay()];
+}
 
 export const initialState: AppState = {
   onboardingDone: false,
@@ -89,6 +163,12 @@ export const initialState: AppState = {
   ],
   mission: null,
   missionOffers: [],
+  partnerPrograms: partnerProgramsSeed,
+  enterpriseMissions: [],
+  enrolledPartners: [],
+  partnerSlots: [],
+  partnerDays: [],
+  partnerEnrolled: false,
   notifications: true,
   darkMode: false,
 };
@@ -157,6 +237,154 @@ export const missionPool: Omit<Mission, "status" | "messages" | "createdAt">[] =
     amount: 6800,
   },
 ];
+
+export type EnterpriseMissionSeed = Omit<
+  EnterpriseMission,
+  "status" | "messages" | "createdAt" | "statusChangedAt"
+>;
+
+export const enterpriseMissionPool: EnterpriseMissionSeed[] = [
+  {
+    id: "ENT-2041",
+    kind: "enterprise",
+    partnerId: "PRT-01",
+    clientName: "Chez Maman Restaurant",
+    clientPhone: "+228 22 21 45 67",
+    service: "Livraison entreprise",
+    pickup: { label: "Dépôt restaurant — Cocotiers, Lomé", lat: 6.1495, lng: 1.2118 },
+    dropoff: { label: "Rue de la Paix, Lomé", lat: 6.1722, lng: 1.2341 },
+    distanceKm: 5.1,
+    amount: 3000,
+    scheduledAt: 0,
+    deliverBefore: 0,
+    recipientName: "Affo Mensah",
+    trackingRef: "ENT-2041",
+    packageLabel: "Commande repas — 2 plats + dessert",
+    pickupCode: "",
+    trackingEvents: [],
+  },
+  {
+    id: "ENT-2042",
+    kind: "enterprise",
+    partnerId: "PRT-02",
+    clientName: "Pharmacie du Centre",
+    clientPhone: "+228 22 21 88 10",
+    service: "Livraison entreprise",
+    pickup: { label: "Dépôt pharmacie — Lomé Centre", lat: 6.133, lng: 1.21 },
+    dropoff: { label: "Cocotiers, Lomé", lat: 6.1508, lng: 1.2134 },
+    distanceKm: 3.6,
+    amount: 2600,
+    scheduledAt: 0,
+    deliverBefore: 0,
+    recipientName: "Kossi Dossou",
+    trackingRef: "ENT-2042",
+    packageLabel: "Colis pharma — ordonnance",
+    pickupCode: "",
+    trackingEvents: [],
+  },
+  {
+    id: "ENT-2043",
+    kind: "enterprise",
+    partnerId: "PRT-03",
+    clientName: "Boutique Ada",
+    clientPhone: "+228 90 33 77 12",
+    service: "Livraison entreprise",
+    pickup: { label: "Dépôt boutique — Bè, Lomé", lat: 6.1788, lng: 1.2152 },
+    dropoff: { label: "Adidogome, Lomé", lat: 6.1422, lng: 1.1988 },
+    distanceKm: 7.4,
+    amount: 3400,
+    scheduledAt: 0,
+    deliverBefore: 0,
+    recipientName: "Esi Lawson",
+    trackingRef: "ENT-2043",
+    packageLabel: "Sac shopping — 3 articles",
+    pickupCode: "",
+    trackingEvents: [],
+  },
+  {
+    id: "ENT-2044",
+    kind: "enterprise",
+    partnerId: "PRT-04",
+    clientName: "NovaMarket Express",
+    clientPhone: "+228 90 44 12 90",
+    service: "Livraison entreprise",
+    pickup: { label: "Dépôt logistique — Adidogome, Lomé", lat: 6.1935, lng: 1.1955 },
+    dropoff: { label: "Rue de la Paix, Lomé", lat: 6.1722, lng: 1.2341 },
+    distanceKm: 9.8,
+    amount: 4800,
+    scheduledAt: 0,
+    deliverBefore: 0,
+    recipientName: "Rodrigue Agbeko",
+    trackingRef: "ENT-2044",
+    packageLabel: "Commande e-commerce — 3 articles",
+    pickupCode: "",
+    trackingEvents: [],
+  },
+  {
+    id: "ENT-2045",
+    kind: "enterprise",
+    partnerId: "PRT-05",
+    clientName: "Pressing Lumière",
+    clientPhone: "+228 91 55 30 21",
+    service: "Livraison entreprise",
+    pickup: { label: "Dépôt pressing — Bè, Lomé", lat: 6.1765, lng: 1.2189 },
+    dropoff: { label: "Cocotiers, Lomé", lat: 6.1508, lng: 1.2134 },
+    distanceKm: 4.7,
+    amount: 2200,
+    scheduledAt: 0,
+    deliverBefore: 0,
+    recipientName: "Gifty Mensah",
+    trackingRef: "ENT-2045",
+    packageLabel: "Vêtements pressés — 4 pièces",
+    pickupCode: "",
+    trackingEvents: [],
+  },
+  {
+    id: "ENT-2046",
+    kind: "enterprise",
+    partnerId: "PRT-06",
+    clientName: "TransLog Togo",
+    clientPhone: "+228 22 30 66 45",
+    service: "Livraison entreprise",
+    pickup: { label: "Dépôt transport — Lomé Centre", lat: 6.1355, lng: 1.2168 },
+    dropoff: { label: "Aéroport de Lomé-Tokoin", lat: 6.1734, lng: 1.2544 },
+    distanceKm: 8.9,
+    amount: 6200,
+    scheduledAt: 0,
+    deliverBefore: 0,
+    recipientName: "Affo Mensah",
+    trackingRef: "ENT-2046",
+    packageLabel: "Documents professionnels — urgent",
+    pickupCode: "",
+    trackingEvents: [],
+  },
+];
+
+export function isEnterpriseMission(mission: Mission): mission is EnterpriseMission {
+  return (mission as EnterpriseMission).kind === "enterprise";
+}
+
+export function slotForHour(hour: number): string {
+  if (hour < 12) return "Matin";
+  if (hour < 18) return "Après-midi";
+  return "Soir";
+}
+
+export const enterpriseBotReplies: Record<MissionStatus, string[]> = {
+  incoming: ["Votre livraison entreprise est planifiée."],
+  to_pickup: [
+    "Le colis est prêt au dépôt, vous pouvez passer le récupérer.",
+    "L’entreprise vous attend au point de dépôt.",
+  ],
+  arrived: ["Parfait, le colis vous est remis. Bonne livraison !"],
+  delivering: [
+    "Le client final attend la livraison.",
+    "Merci de confirmer l’heure d’arrivée estimée.",
+  ],
+  completed: ["Livraison confirmée, merci pour la réactivité."],
+  cancelled: ["La livraison a été signalée en retard."],
+  declined: ["La prise en charge a été réassignée."],
+};
 
 export const missionStatusLabel: Record<MissionStatus, string> = {
   incoming: "Nouvelle demande",

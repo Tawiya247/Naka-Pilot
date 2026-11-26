@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
   Bike,
+  Building2,
   Check,
   ChevronRight,
   CircleAlert,
@@ -15,11 +16,21 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useDemoApp } from "@/app/store";
-import { formatMoney, missionPool, missionStatusLabel, verificationCopy } from "@/data/demo";
+import {
+  dayKeyForDate,
+  enterpriseMissionPool,
+  formatMoney,
+  missionPool,
+  missionStatusLabel,
+  slotForHour,
+  verificationCopy,
+} from "@/data/demo";
 import { DemoNotice } from "@/components/ui";
 
 const OFFER_INTERVAL = 180_000;
 const MAX_PENDING_OFFERS = 3;
+const ENTERPRISE_OFFER_INTERVAL = 300_000;
+const MAX_ENTERPRISE_OFFERS = 2;
 
 export function Home() {
   const navigate = useNavigate();
@@ -28,6 +39,7 @@ export function Home() {
   const [toast, setToast] = useState("");
   const [selectedBar, setSelectedBar] = useState<number | null>(null);
   const [nextOfferAt, setNextOfferAt] = useState(0);
+  const [nextEnterpriseOfferAt, setNextEnterpriseOfferAt] = useState(0);
   const verified = state.verification === "verified";
   const completed = state.rides.filter((ride) => ride.status === "completed");
   const today = completed.filter((ride) => ride.date.startsWith("Aujourd’hui"));
@@ -75,6 +87,72 @@ export function Home() {
     }, delay);
     return () => window.clearTimeout(timer);
   }, [state.online, activeMission, state.missionOffers, pendingOffers, nextOfferAt, dispatch]);
+
+  useEffect(() => {
+    if (
+      !state.online ||
+      !state.partnerEnrolled ||
+      activeMission ||
+      state.enterpriseMissions.length >= MAX_ENTERPRISE_OFFERS
+    )
+      return;
+    const delay = Math.max(4000, nextEnterpriseOfferAt - Date.now());
+    const timer = window.setTimeout(() => {
+      const now = new Date();
+      const slot = slotForHour(now.getHours());
+      const slotOk = state.partnerSlots.length === 0 || state.partnerSlots.includes(slot);
+      const dayOk =
+        state.partnerDays.length === 0 || state.partnerDays.includes(dayKeyForDate(now));
+      const taken = new Set(state.enterpriseMissions.map((item) => item.id));
+      const candidates = enterpriseMissionPool.filter(
+        (seed) => state.enrolledPartners.includes(seed.partnerId) && !taken.has(seed.id),
+      );
+      if (slotOk && dayOk && candidates.length > 0) {
+        const seed = candidates[Math.floor(Math.random() * candidates.length)];
+        const partner = state.partnerPrograms.find((item) => item.id === seed.partnerId);
+        const nowTs = Date.now();
+        dispatch({
+          type: "addEnterpriseMissionOffer",
+          payload: {
+            ...seed,
+            pickup: partner?.depot ?? seed.pickup,
+            pickupCode: String(Math.floor(1000 + Math.random() * 9000)),
+            scheduledAt: nowTs,
+            deliverBefore: nowTs + 45 * 60_000,
+            status: "incoming",
+            messages: [],
+            createdAt: nowTs,
+            statusChangedAt: nowTs,
+            trackingEvents: [],
+          },
+        });
+        setToast(`Nouvelle livraison ${seed.trackingRef} — ${partner?.name ?? seed.clientName}`);
+        window.setTimeout(() => setToast(""), 3000);
+      }
+      setNextEnterpriseOfferAt(Date.now() + ENTERPRISE_OFFER_INTERVAL);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [
+    state.online,
+    state.partnerEnrolled,
+    activeMission,
+    state.enterpriseMissions,
+    state.enrolledPartners,
+    state.partnerDays,
+    state.partnerSlots,
+    state.partnerPrograms,
+    nextEnterpriseOfferAt,
+    dispatch,
+  ]);
+
+  useEffect(() => {
+    const notice = sessionStorage.getItem("naka-ent-notice");
+    if (notice) {
+      sessionStorage.removeItem("naka-ent-notice");
+      setToast(notice);
+      window.setTimeout(() => setToast(""), 3200);
+    }
+  }, []);
 
   function toggleOnline() {
     if (!verified) {
@@ -193,6 +271,46 @@ export function Home() {
               {pendingOffers} demande{pendingOffers > 1 ? "s" : ""} de course en attente
             </strong>
             <small>Consultez la liste dans Courses — aucune action requise immédiatement</small>
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      )}
+
+      {!state.partnerEnrolled && (
+        <button className="program-promo" onClick={() => navigate("/program")}>
+          <span className="program-promo-icon">
+            <Building2 size={22} />
+          </span>
+          <span className="program-promo-copy">
+            <strong>Programme Entreprise</strong>
+            <small>
+              Livraisons planifiées avec des entreprises — restaurants, e-commerce, logistique. Zéro
+              recherche de course.
+            </small>
+          </span>
+          <span className="program-promo-cta">
+            Découvrir <ChevronRight size={14} />
+          </span>
+        </button>
+      )}
+
+      {state.online && state.partnerEnrolled && !activeMission && (
+        <button
+          className={`offers-banner glass-card ${state.enterpriseMissions.length > 0 ? "enterprise" : ""}`}
+          onClick={() => navigate("/rides")}
+        >
+          <Building2 size={18} />
+          <span>
+            <strong>
+              {state.enterpriseMissions.length > 0
+                ? `${state.enterpriseMissions.length} livraison${state.enterpriseMissions.length > 1 ? "s" : ""} entreprise en attente`
+                : "Programme Entreprise actif"}
+            </strong>
+            <small>
+              {state.enterpriseMissions.length > 0
+                ? "Missions planifiées — consultez la file dans Courses"
+                : `${state.partnerSlots.join(", ") || "Tous créneaux"} · Gérez vos partenaires`}
+            </small>
           </span>
           <ChevronRight size={18} />
         </button>

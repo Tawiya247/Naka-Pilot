@@ -1,8 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
-import { clientBotReplies, initialState, pilotFallbackReplies } from "@/data/demo";
+import {
+  clientBotReplies,
+  enterpriseBotReplies,
+  initialState,
+  isEnterpriseMission,
+  missionStatusLabel,
+  pilotFallbackReplies,
+} from "@/data/demo";
 import type {
   AppState,
   ChatMessage,
+  EnterpriseMission,
   Mission,
   MissionStatus,
   PilotProfile,
@@ -21,6 +29,14 @@ type Action =
   | { type: "addMissionOffer"; payload: Mission }
   | { type: "acceptMissionOffer"; payload: string }
   | { type: "declineMissionOffer"; payload: string }
+  | { type: "addEnterpriseMissionOffer"; payload: EnterpriseMission }
+  | { type: "acceptEnterpriseMission"; payload: string }
+  | { type: "declineEnterpriseMission"; payload: string }
+  | { type: "enrollPartner"; payload: string }
+  | { type: "unenrollPartner"; payload: string }
+  | { type: "setPartnerSlots"; payload: string[] }
+  | { type: "setPartnerDays"; payload: string[] }
+  | { type: "setPartnerEnrolled"; payload: boolean }
   | { type: "advanceMission"; payload: MissionStatus }
   | { type: "sendChatMessage"; payload: string }
   | { type: "receiveChatMessage"; payload: ChatMessage }
@@ -47,7 +63,18 @@ function loadState(): AppState {
       documents: saved.documents ?? initialState.documents,
       rides: saved.rides ?? initialState.rides,
       transactions: saved.transactions ?? initialState.transactions,
-      mission: saved.mission ?? null,
+      mission: saved.mission
+        ? isEnterpriseMission(saved.mission)
+          ? {
+              ...saved.mission,
+              packageLabel: saved.mission.packageLabel ?? "",
+              pickupCode: saved.mission.pickupCode ?? "",
+              trackingEvents: Array.isArray(saved.mission.trackingEvents)
+                ? saved.mission.trackingEvents
+                : [],
+            }
+          : saved.mission
+        : null,
       missionOffers: Array.isArray((saved as { missionOffers?: unknown }).missionOffers)
         ? (((saved as { missionOffers?: (Mission | null)[] }).missionOffers ?? []).filter(
             (offer): offer is Mission => offer != null,
@@ -55,6 +82,31 @@ function loadState(): AppState {
         : (saved as { missionOffer?: Mission | null }).missionOffer
           ? [(saved as { missionOffer: Mission }).missionOffer]
           : [],
+      partnerPrograms: Array.isArray((saved as { partnerPrograms?: unknown }).partnerPrograms)
+        ? (saved as { partnerPrograms: AppState["partnerPrograms"] }).partnerPrograms.map(
+            (item) => ({ ...item, deliveryWindows: item.deliveryWindows ?? [] }),
+          )
+        : initialState.partnerPrograms,
+      enterpriseMissions: Array.isArray(
+        (saved as { enterpriseMissions?: unknown }).enterpriseMissions,
+      )
+        ? (saved as { enterpriseMissions: EnterpriseMission[] }).enterpriseMissions.map((item) => ({
+            ...item,
+            packageLabel: item.packageLabel ?? "",
+            pickupCode: item.pickupCode ?? "",
+            trackingEvents: Array.isArray(item.trackingEvents) ? item.trackingEvents : [],
+          }))
+        : [],
+      enrolledPartners: Array.isArray((saved as { enrolledPartners?: unknown }).enrolledPartners)
+        ? (saved as { enrolledPartners: string[] }).enrolledPartners
+        : [],
+      partnerSlots: Array.isArray((saved as { partnerSlots?: unknown }).partnerSlots)
+        ? (saved as { partnerSlots: string[] }).partnerSlots
+        : [],
+      partnerDays: Array.isArray((saved as { partnerDays?: unknown }).partnerDays)
+        ? (saved as { partnerDays: string[] }).partnerDays
+        : [],
+      partnerEnrolled: (saved as { partnerEnrolled?: boolean }).partnerEnrolled === true,
     };
   } catch {
     return initialState;
@@ -93,7 +145,7 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, missionOffers: [...state.missionOffers, action.payload] };
     case "acceptMissionOffer": {
       const offer = state.missionOffers.find((item) => item.id === action.payload);
-      if (!offer) return state;
+      if (!offer || state.mission) return state;
       return {
         ...state,
         missionOffers: state.missionOffers.filter((item) => item.id !== action.payload),
@@ -105,14 +157,87 @@ function reducer(state: AppState, action: Action): AppState {
         ...state,
         missionOffers: state.missionOffers.filter((item) => item.id !== action.payload),
       };
+    case "addEnterpriseMissionOffer":
+      return { ...state, enterpriseMissions: [...state.enterpriseMissions, action.payload] };
+    case "acceptEnterpriseMission": {
+      const offer = state.enterpriseMissions.find((item) => item.id === action.payload);
+      if (!offer || state.mission) return state;
+      const now = Date.now();
+      const intro: ChatMessage = {
+        id: crypto.randomUUID(),
+        from: "client",
+        text: `Livraison ${offer.trackingRef} planifiée — le colis vous attend au dépôt.`,
+        at: now,
+      };
+      return {
+        ...state,
+        enterpriseMissions: state.enterpriseMissions.filter((item) => item.id !== action.payload),
+        mission: {
+          ...offer,
+          status: "to_pickup",
+          statusChangedAt: now,
+          messages: [...offer.messages, intro],
+          trackingEvents: [
+            ...offer.trackingEvents,
+            { label: "Livraison assignée au pilote", at: now },
+          ],
+        },
+      };
+    }
+    case "declineEnterpriseMission":
+      return {
+        ...state,
+        enterpriseMissions: state.enterpriseMissions.filter((item) => item.id !== action.payload),
+      };
+    case "enrollPartner":
+      return state.enrolledPartners.includes(action.payload)
+        ? state
+        : { ...state, enrolledPartners: [...state.enrolledPartners, action.payload] };
+    case "unenrollPartner":
+      return {
+        ...state,
+        enrolledPartners: state.enrolledPartners.filter((id) => id !== action.payload),
+        enterpriseMissions: state.enterpriseMissions.filter(
+          (item) => item.partnerId !== action.payload,
+        ),
+      };
+    case "setPartnerSlots":
+      return { ...state, partnerSlots: action.payload };
+    case "setPartnerDays":
+      return { ...state, partnerDays: action.payload };
+    case "setPartnerEnrolled":
+      return {
+        ...state,
+        partnerEnrolled: action.payload,
+        enrolledPartners: action.payload ? state.enrolledPartners : [],
+        partnerSlots: action.payload ? state.partnerSlots : [],
+        partnerDays: action.payload ? state.partnerDays : [],
+        enterpriseMissions: action.payload ? state.enterpriseMissions : [],
+      };
     case "advanceMission": {
       if (!state.mission) return state;
       const status = action.payload;
       const mission = { ...state.mission, status, statusChangedAt: Date.now() };
-      if (status === "arrived" && !mission.deliveryCode) {
+      const ent = isEnterpriseMission(mission);
+      const needsCode = (status === "arrived" && !ent) || (status === "delivering" && ent);
+      if (needsCode && !mission.deliveryCode) {
         mission.deliveryCode = String(Math.floor(1000 + Math.random() * 9000));
       }
-      const pool = clientBotReplies[status];
+      if (ent) {
+        const eventLabel =
+          status === "arrived"
+            ? "Colis récupéré au dépôt"
+            : status === "delivering"
+              ? "En route vers le destinataire"
+              : missionStatusLabel[status];
+        mission.trackingEvents = [
+          ...mission.trackingEvents,
+          { label: eventLabel, at: mission.statusChangedAt ?? Date.now() },
+        ];
+      }
+      const pool = isEnterpriseMission(mission)
+        ? enterpriseBotReplies[status]
+        : clientBotReplies[status];
       const text =
         pool[Math.floor(Math.random() * pool.length)] ??
         pilotFallbackReplies[Math.floor(Math.random() * pilotFallbackReplies.length)];
@@ -153,26 +278,39 @@ function reducer(state: AppState, action: Action): AppState {
         hour: "2-digit",
         minute: "2-digit",
       });
+      const enterprise = isEnterpriseMission(mission);
       const transaction: Transaction = {
         id: crypto.randomUUID(),
-        label: `Course ${mission.id} — ${mission.clientName}`,
+        label: enterprise
+          ? `Livraison ${mission.trackingRef} — ${mission.recipientName}`
+          : `Course ${mission.id} — ${mission.clientName}`,
         amount: mission.amount,
         date: `Aujourd’hui, ${time}`,
         kind: "credit",
       };
       const ride: Ride = {
-        id: `NK-${mission.id.slice(4)}`,
+        id: enterprise ? mission.trackingRef : `NK-${mission.id.slice(4)}`,
         date: `Aujourd’hui, ${time}`,
         service: mission.service,
         amount: mission.amount,
         status: "completed",
       };
+      const finishedMission = isEnterpriseMission(mission)
+        ? {
+            ...mission,
+            status: "completed" as const,
+            trackingEvents: [
+              ...mission.trackingEvents,
+              { label: "Livrée au destinataire", at: Date.now() },
+            ],
+          }
+        : { ...mission, status: "completed" as const };
       return {
         ...state,
         walletBalance: state.walletBalance + mission.amount,
         transactions: [transaction, ...state.transactions],
         rides: [ride, ...state.rides],
-        mission: { ...mission, status: "completed" },
+        mission: finishedMission,
       };
     }
     case "cancelMission": {
@@ -182,8 +320,9 @@ function reducer(state: AppState, action: Action): AppState {
         hour: "2-digit",
         minute: "2-digit",
       });
+      const enterprise = isEnterpriseMission(mission);
       const ride: Ride = {
-        id: `NK-${mission.id.slice(4)}`,
+        id: enterprise ? mission.trackingRef : `NK-${mission.id.slice(4)}`,
         date: `Aujourd’hui, ${time}`,
         service: mission.service,
         amount: 0,
